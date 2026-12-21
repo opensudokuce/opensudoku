@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/opensudokuce/opensudoku/discussions
+    about: Ask questions, share ideas and follow news about Open Sudoku in GitHub Discussions.
   - name: Translations
     url: https://hosted.weblate.org/projects/opensudokuce/
     about: Help translate Open Sudoku on Weblate.

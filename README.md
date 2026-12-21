@@ -31,6 +31,7 @@ Testers are very welcome, and no experience is needed:
 
 See the [testing instructions](https://opensudokuce.github.io/#testing) for what to try. Report problems as
 [issues](https://github.com/opensudokuce/opensudoku/issues/new/choose) or write to opensudoku2@gmail.com.
+For questions, ideas and news about the app, join [GitHub Discussions](https://github.com/opensudokuce/opensudoku/discussions).
 
 ## Translations
 
