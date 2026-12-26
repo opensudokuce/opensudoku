@@ -37,10 +37,10 @@ import io.github.opensudokuce.game.io.SudokuImportExport
 import io.github.opensudokuce.game.io.json.PuzzleSharing
 import io.github.opensudokuce.game.nextstep.StrategyIds
 import io.github.opensudokuce.game.nextstep.StrategyLevelIds
-import io.github.opensudokuce.game.rating.ratingStrategiesDeserialize
 import io.github.opensudokuce.game.rating.ratingStrategiesSerialize
 import io.github.opensudokuce.game.startOfLocalDay
 import io.github.opensudokuce.gui.settings.ImportStrategy
+import io.kotest.matchers.shouldNotBe
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -679,6 +679,7 @@ class SudokuRepositoryTest {
     @Test
     fun testBatchImport_Logic_RatingVersion() {
         // rating will be updated only if the new rating version is higher
+        var currentImportStrategy = ImportStrategy.NO_DUPLICATES
         val folder1 = repository.insertFolder("Folder 1", 150L)
         val puzzle1 = "003020600900305001001806400008102900700000008006708200002609500800203009005010300"
         var puzzle1lastPlayedDB = 10000L
@@ -697,6 +698,7 @@ class SudokuRepositoryTest {
         val bRatingStrategiesString = ratingStrategiesSerialize(bRatingStrategies)
 
         // NO_DUPLICATES ... test all variants
+        currentImportStrategy = ImportStrategy.NO_DUPLICATES
 
         // 1. Import of puzzle 1 in folder 1
 
@@ -716,7 +718,7 @@ class SudokuRepositoryTest {
         val result1 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import1),
-            importStrategy = ImportStrategy.NO_DUPLICATES
+            importStrategy = currentImportStrategy
         )
         result1.importedCount shouldBe 1
         result1.duplicatesCount shouldBe 0
@@ -750,7 +752,7 @@ class SudokuRepositoryTest {
         val result2 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import2),
-            importStrategy = ImportStrategy.NO_DUPLICATES
+            importStrategy = currentImportStrategy
         )
         result2.importedCount shouldBe 0
         result2.duplicatesCount shouldBe 0
@@ -784,7 +786,7 @@ class SudokuRepositoryTest {
         val result3 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import3),
-            importStrategy = ImportStrategy.NO_DUPLICATES
+            importStrategy = currentImportStrategy
         )
         result3.importedCount shouldBe 0
         result3.duplicatesCount shouldBe 0
@@ -818,7 +820,7 @@ class SudokuRepositoryTest {
         val result4 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import4),
-            importStrategy = ImportStrategy.NO_DUPLICATES
+            importStrategy = currentImportStrategy
         )
         result4.importedCount shouldBe 0
         result4.duplicatesCount shouldBe 0
@@ -833,6 +835,7 @@ class SudokuRepositoryTest {
         inFolder4[0].ratingStrategies shouldBe bRatingStrategies
 
         // CLEAN ... test all variants
+        currentImportStrategy = ImportStrategy.CLEAN
 
         // 5. Import of puzzle 1 in folder 1 as update
         // - with same rating version, but different rating data
@@ -854,7 +857,7 @@ class SudokuRepositoryTest {
         val result5 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import5),
-            importStrategy = ImportStrategy.CLEAN
+            importStrategy = currentImportStrategy
         )
         result5.importedCount shouldBe 0
         result5.duplicatesCount shouldBe 0
@@ -888,7 +891,7 @@ class SudokuRepositoryTest {
         val result6 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import6),
-            importStrategy = ImportStrategy.CLEAN
+            importStrategy = currentImportStrategy
         )
         result6.importedCount shouldBe 0
         result6.duplicatesCount shouldBe 0
@@ -922,7 +925,7 @@ class SudokuRepositoryTest {
         val result7 = repository.batchInsertPuzzles(
             targetFolderId = folder1.id,
             puzzles = listOf(puzzle1Import7),
-            importStrategy = ImportStrategy.CLEAN
+            importStrategy = currentImportStrategy
         )
         result7.importedCount shouldBe 0
         result7.duplicatesCount shouldBe 0
@@ -936,8 +939,110 @@ class SudokuRepositoryTest {
         inFolder7[0].ratingValue shouldBe aRatingValue
         inFolder7[0].ratingStrategies shouldBe aRatingStrategies
 
-        //TODO: tests for strategy SYNCHRONIZE
+        // SYNCHRONIZE ... test all variants
+        currentImportStrategy = ImportStrategy.SYNCHRONIZE
 
+        // 8. Import of puzzle 1 in folder 1 as update
+        // - with same rating version, but different rating data
+        // - update, but no change of the ratings
+
+        val puzzle1Import8 = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 100L,
+            ratingVersion = puzzle1RatingVersionDB,
+            ratingLevel = bRatingLevel,
+            ratingValue = bRatingValue,
+            ratingStrategies = bRatingStrategiesString,
+            userNote = "puzzle 1"
+        )
+
+        val result8 = repository.batchInsertPuzzles(
+            targetFolderId = folder1.id,
+            puzzles = listOf(puzzle1Import8),
+            importStrategy = currentImportStrategy
+        )
+        result8.importedCount shouldBe 0
+        result8.duplicatesCount shouldBe 0
+        result8.updatedCount shouldBe 1
+
+        val inFolder8 = repository.getPuzzlesForFolder(folder1.id)
+        inFolder8 shouldHaveSize 1
+        // Verify rating
+        inFolder8[0].ratingVersion shouldBe puzzle1RatingVersionDB
+        inFolder8[0].ratingLevel shouldBe aRatingLevel
+        inFolder8[0].ratingValue shouldBe aRatingValue
+        inFolder8[0].ratingStrategies shouldBe aRatingStrategies
+
+        // 9. Import of puzzle 1 in folder 1 as update
+        // - with lower rating version, but different rating data
+        // - update, but no change of the ratings
+
+        val puzzle1Import9 = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 100L,
+            ratingVersion = puzzle1RatingVersionDB -1,
+            ratingLevel = bRatingLevel,
+            ratingValue = bRatingValue,
+            ratingStrategies = bRatingStrategiesString,
+            userNote = "puzzle 1"
+        )
+
+        val result9 = repository.batchInsertPuzzles(
+            targetFolderId = folder1.id,
+            puzzles = listOf(puzzle1Import9),
+            importStrategy = currentImportStrategy
+        )
+        result9.importedCount shouldBe 0
+        result9.duplicatesCount shouldBe 0
+        result9.updatedCount shouldBe 1
+
+        val inFolder9 = repository.getPuzzlesForFolder(folder1.id)
+        inFolder9 shouldHaveSize 1
+        // Verify rating
+        inFolder9[0].ratingVersion shouldBe puzzle1RatingVersionDB
+        inFolder9[0].ratingLevel shouldBe aRatingLevel
+        inFolder9[0].ratingValue shouldBe aRatingValue
+        inFolder9[0].ratingStrategies shouldBe aRatingStrategies
+
+        // 10. Import of puzzle 1 in folder 1 as update
+        // - with higher rating version, but different rating data
+        // - update, with change of the ratings
+
+        val puzzle1Import10 = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 100L,
+            ratingVersion = ++puzzle1RatingVersionDB,
+            ratingLevel = bRatingLevel,
+            ratingValue = bRatingValue,
+            ratingStrategies = bRatingStrategiesString,
+            userNote = "puzzle 1"
+        )
+
+        val result10 = repository.batchInsertPuzzles(
+            targetFolderId = folder1.id,
+            puzzles = listOf(puzzle1Import10),
+            importStrategy = currentImportStrategy
+        )
+        result10.importedCount shouldBe 0
+        result10.duplicatesCount shouldBe 0
+        result10.updatedCount shouldBe 1
+
+        val inFolder10 = repository.getPuzzlesForFolder(folder1.id)
+        inFolder10 shouldHaveSize 1
+        // Verify rating
+        inFolder10[0].ratingVersion shouldBe puzzle1RatingVersionDB
+        inFolder10[0].ratingLevel shouldBe bRatingLevel
+        inFolder10[0].ratingValue shouldBe bRatingValue
+        inFolder10[0].ratingStrategies shouldBe bRatingStrategies
     }
 
     @Test
@@ -1108,40 +1213,350 @@ class SudokuRepositoryTest {
 
     }
 
-
     @Test
-    fun testBatchImportSynchronizeStrategyUpdatesExistingInFolder() {
+    fun testBatchImport_StrategySynchronize_Logic_Duplicates() {
+        var resultX: ImportResult
+        var puzzleX: ParsedPuzzle
+        var inFolderX: List<SudokuGame>
+
         val folder = repository.insertFolder("Sync Folder", 500L)
-        val puzzleStr = "345678912678912345912345678123456789456789123789123456234567891567891234891234567"
 
-        val (board, _) = SudokuBoard.deserialize(puzzleStr, false)
-        repository.insertPuzzle(SudokuGame(board).apply {
-            folderId = folder.id
-            userNote = "Original Note"
-        })
+        val puzzle1 = "345678912678912345912345678123456789456789123789123456234567891567891234891234567"
 
-        val result = repository.batchInsertPuzzles(
-            targetFolderId = folder.id,
-            puzzles = listOf(
-                ParsedPuzzle(
-                    originalValues = puzzleStr,
-                    userNote = "Synchronized Note",
-                    state = SudokuGame.GAME_STATE_PLAYING,
-                    time = 42000L
-                )
-            ),
-            importStrategy = ImportStrategy.SYNCHRONIZE
+        val createdBase = 100L
+        val createdMinus = createdBase - 1L
+        val createdPlus = createdBase + 1L
+
+        // 1. Insert puzzle 1 in an empty folder
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = 10000L,
+            created = createdBase,
+            userNote = "puzzle 1"
         )
 
-        result.importedCount shouldBe 0
-        result.updatedCount shouldBe 1
-        result.duplicatesCount shouldBe 0
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 1
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 0
 
-        val inFolder = repository.getPuzzlesForFolder(folder.id)
-        inFolder shouldHaveSize 1
-        inFolder[0].userNote shouldBe "Synchronized Note"
-        inFolder[0].state shouldBe SudokuGame.GAME_STATE_PLAYING
-        inFolder[0].playingDuration shouldBe 42000L
+        // 2. Insert puzzle 1 again, but with a higher CREATED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = 10000L,
+            created = createdPlus,
+            userNote = "puzzle 1 with higher created - copy 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 1
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 0
+
+        // 3. Insert puzzle 1 again, but with a lower CREATED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = 10000L,
+            created = createdMinus,
+            userNote = "puzzle 1 with lower created - copy 2"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 1
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 0
+
+        // 4. Check count of puzzles in folder
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 3
+
+        // 5. Update puzzle 1 copy 1
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = 10000L + 1L,
+            created = createdPlus,
+            userNote = "puzzle 1 with higher created - copy 1 - update"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 1
+
+        // 6. Check if the correct one got the update
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 3
+
+        for (game in inFolderX) {
+            if (game.created == createdPlus)
+                game.userNote shouldBe "puzzle 1 with higher created - copy 1 - update"
+            else
+                game.userNote shouldNotBe "puzzle 1 with higher created - copy 1 - update"
+        }
+    }
+
+    @Test
+    fun testBatchImport_StrategySynchronize_Logic_State() {
+        var resultX: ImportResult
+        var puzzleX: ParsedPuzzle
+        var inFolderX: List<SudokuGame>
+
+        val folder = repository.insertFolder("Sync Folder", 500L)
+
+        val puzzle1 = "345678912678912345912345678123456789456789123789123456234567891567891234891234567"
+
+        var puzzle1lastPlayedDB = 10000L
+
+        // 1. Insert puzzle 1 in an empty folder with state GAME_STATE_NOT_STARTED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 1
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 0
+
+        // 2. Try to update with lower lastPlayed in state GAME_STATE_NOT_STARTED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = puzzle1lastPlayedDB -1L,
+            created = 1000L,
+            userNote = "puzzle 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 1
+        resultX.updatedCount shouldBe 0
+
+        // 3. Try to update with equal lastPlayed in state GAME_STATE_NOT_STARTED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 1
+        resultX.updatedCount shouldBe 0
+
+        // 4. Update with higher lastPlayed in state GAME_STATE_NOT_STARTED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_NOT_STARTED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1 - update 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 1
+
+        // 5. Check update
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 1
+        inFolderX[0].userNote shouldBe "puzzle 1 - update 1"
+
+        // 6. Update with higher lastPlayed in state GAME_STATE_NOT_STARTED the state to GAME_STATE_PLAYING
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1 - update 2"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 1
+
+        // 7. Check update
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 1
+        inFolderX[0].userNote shouldBe "puzzle 1 - update 2"
+        inFolderX[0].state shouldBe SudokuGame.GAME_STATE_PLAYING
+
+        // 8. Try to update with lower lastPlayed in state GAME_STATE_PLAYING
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = puzzle1lastPlayedDB -1L,
+            created = 1000L,
+            userNote = "puzzle 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 1
+        resultX.updatedCount shouldBe 0
+
+        // 9. Try to update with equal lastPlayed in state GAME_STATE_PLAYING
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 1
+        resultX.updatedCount shouldBe 0
+
+        // 10. Update with higher lastPlayed in state GAME_STATE_PLAYING
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_PLAYING,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1 - update 3"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 1
+
+        // 11. Check update
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 1
+        inFolderX[0].userNote shouldBe "puzzle 1 - update 3"
+
+        // 12. Update with higher lastPlayed in state GAME_STATE_PLAYING the state to GAME_STATE_COMPLETED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_COMPLETED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1 - update 4"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 0
+        resultX.updatedCount shouldBe 1
+
+        // 13. Check update
+        inFolderX = repository.getPuzzlesForFolder(folder.id)
+        inFolderX shouldHaveSize 1
+        inFolderX[0].userNote shouldBe "puzzle 1 - update 4"
+        inFolderX[0].state shouldBe SudokuGame.GAME_STATE_COMPLETED
+
+        // 14. Try to update with higher lastPlayed in state GAME_STATE_COMPLETED
+
+        puzzleX = ParsedPuzzle(
+            originalValues = puzzle1,
+            state = SudokuGame.GAME_STATE_COMPLETED,
+            time = 120000L,
+            lastPlayed = ++puzzle1lastPlayedDB,
+            created = 1000L,
+            userNote = "puzzle 1 - update 5"
+        )
+
+        resultX = repository.batchInsertPuzzles(
+            targetFolderId = folder.id,
+            puzzles = listOf(puzzleX),
+            importStrategy = ImportStrategy.SYNCHRONIZE
+        )
+        resultX.importedCount shouldBe 0
+        resultX.duplicatesCount shouldBe 1
+        resultX.updatedCount shouldBe 0
+
     }
 
     @Test
@@ -1375,8 +1790,13 @@ class SudokuRepositoryTest {
         val other = repository.insertFolder("Other", 1L)
         for (strategy in listOf(ImportStrategy.SYNCHRONIZE, ImportStrategy.CLEAN)) {
             repository.getPuzzlesForFolder(other.id).forEach { repository.deletePuzzle(it.id) }
+            // create
             import(strategy, folderId = other.id).importedCount shouldBe 2
-            import(strategy, folderId = other.id).updatedCount shouldBe 2
+            // update
+            if (strategy == ImportStrategy.SYNCHRONIZE)
+                import(strategy, folderId = other.id).updatedCount shouldBe 0 // lastPlayed are equal
+            else
+                import(strategy, folderId = other.id).updatedCount shouldBe 2
             count(other.id) shouldBe 2
             count(alpha.id) shouldBe 2
         }
@@ -1385,38 +1805,6 @@ class SudokuRepositoryTest {
         import(ImportStrategy.SYNCHRONIZE).importedCount shouldBe 1
         folders() shouldBe before + setOf("Alpha", "Other", "Beta")
         repository.getFolderInfoByName("Beta")?.created shouldBe 1300000000000L
-    }
-
-    @Test
-    fun syncImportOfProgressKeepsEarliestCreationDate() {
-        val puzzle = "530070000600195000098000060800060003400803001700020006060000280000419005000080079"
-        repository.importPuzzles(
-            source = ListPuzzleImportSource(
-                listOf(ParsedPuzzle(folderName = "Sync", originalValues = puzzle, created = 1000L))
-            ),
-            importStrategy = ImportStrategy.SYNCHRONIZE
-        )
-        val folder = repository.getFolderInfoByName("Sync").shouldNotBeNull()
-
-        // Same puzzle with progress but no creation date in the file (parser falls back to the import time).
-        repository.importPuzzles(
-            source = ListPuzzleImportSource(
-                listOf(
-                    ParsedPuzzle(
-                        folderName = "Sync",
-                        originalValues = puzzle,
-                        created = 9_000_000L,
-                        state = SudokuGame.GAME_STATE_PLAYING,
-                        lastPlayed = 5000L
-                    )
-                )
-            ),
-            importStrategy = ImportStrategy.SYNCHRONIZE
-        )
-
-        val stored = repository.getPuzzlesForFolder(folder.id).single()
-        stored.state shouldBe SudokuGame.GAME_STATE_PLAYING
-        stored.created shouldBe 1000L
     }
 
     @Test
@@ -1660,7 +2048,8 @@ class SudokuRepositoryTest {
             importInto(existing = null, strategy, isPlayed = false) shouldBe true
             importInto(existing = true, strategy, isPlayed = true, isMarked = false) shouldBe true
         }
-        importInto(existing = false, ImportStrategy.SYNCHRONIZE, isPlayed = false) shouldBe true
+        importInto(existing = false, ImportStrategy.SYNCHRONIZE, isPlayed = true) shouldBe true
+        importInto(existing = false, ImportStrategy.SYNCHRONIZE, isPlayed = false) shouldBe false
         importInto(existing = false, ImportStrategy.NO_DUPLICATES, isPlayed = true) shouldBe true
         importInto(existing = false, ImportStrategy.NO_DUPLICATES, isPlayed = false) shouldBe false
     }
